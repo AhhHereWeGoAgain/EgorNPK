@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Door Quest — Runner</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:rgba(255,255,255,.07);
+      --panel2:rgba(255,255,255,.10);
+      --text:#e9eefc;
+      --muted:rgba(233,238,252,.75);
+      --good:#2ee59d;
+      --bad:#ff5c7a;
+      --warn:#ffd166;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background: radial-gradient(1200px 700px at 20% 10%, rgba(46,229,157,.18), transparent 60%),
+                  radial-gradient(900px 600px at 80% 30%, rgba(255,92,122,.14), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      padding:18px;
+    }
+    .wrap{ width:min(1020px,100%); display:grid; gap:12px; }
+    .top{
+      display:flex; justify-content:space-between; align-items:center; gap:12px;
+      padding:12px 14px; border-radius:16px;
+      background:var(--panel); border:1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(10px);
+      flex-wrap:wrap;
+    }
+    .title{ display:grid; gap:2px; }
+    .title b{ font-size:16px; }
+    .title span{ font-size:12px; color:var(--muted); }
+    .hud{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; color:var(--muted); font-size:12px; }
+    .pill{ padding:6px 10px; border-radius:999px; background:var(--panel2); border:1px solid rgba(255,255,255,.10); white-space:nowrap; }
+    .pill strong{ color:var(--text); }
+    .panel{
+      padding:12px; border-radius:16px;
+      background:var(--panel); border:1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(10px);
+      display:grid; gap:10px;
+    }
+    #msg{
+      padding:10px 12px; border-radius:12px;
+      background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.10);
+      color:var(--muted); line-height:1.35;
+      min-height:42px; display:flex; align-items:center; gap:10px;
+    }
+    .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.25)}
+    .dot.good{background:var(--good); box-shadow:0 0 0 8px rgba(46,229,157,.12)}
+    .dot.bad{background:var(--bad); box-shadow:0 0 0 8px rgba(255,92,122,.12)}
+    .dot.warn{background:var(--warn); box-shadow:0 0 0 8px rgba(255,209,102,.12)}
+    .canvasWrap{
+      position:relative;
+      border-radius:16px; overflow:hidden;
+      border:1px solid rgba(255,255,255,.12);
+      background:rgba(0,0,0,.15);
+    }
+    canvas{display:block;width:100%;height:auto;}
+    .help{
+      color:rgba(233,238,252,.70); font-size:12px; line-height:1.35;
+      display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between;
+      align-items:center;
+    }
+    .kbd{
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:12px; padding:2px 6px; border-radius:8px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(0,0,0,.18); color:rgba(255,255,255,.88);
+    }
+    .btns{display:flex; gap:10px; flex-wrap:wrap;}
+    button{
+      border-radius:12px; padding:10px 12px; cursor:pointer;
+      font-weight:700;
+      border:1px solid rgba(255,255,255,.12);
+      background:rgba(255,255,255,.08);
+      color:var(--text);
+    }
+    button:hover{background:rgba(255,255,255,.11)}
+    button.primary{
+      border:0;
+      background: linear-gradient(90deg, rgba(46,229,157,.95), rgba(255,209,102,.92));
+      color:#07121c;
+      font-weight:900;
+    }
+    button:disabled{opacity:.55; cursor:not-allowed}
+    .formRow{
+      display:flex; gap:10px; flex-wrap:wrap;
+      align-items:center;
+    }
+    input{
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.12);
+      background:rgba(0,0,0,.18);
+      color:var(--text);
+      outline:none;
+      min-width:200px;
+    }
+    input::placeholder{ color:rgba(233,238,252,.45); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="title">
+        <b>Door Quest — Быстрый выбор</b>
+        <span>Персонаж сам бежит. Ты управляешь только влево/вправо. Врезался в дверь — выбрал ответ.</span>
+      </div>
+      <div class="hud">
+        <div class="pill">Уровень: <strong id="stLevel">—</strong></div>
+        <div class="pill">Жизни: <strong id="stLives">—</strong></div>
+        <div class="pill">Счет: <strong id="stScore">—</strong></div>
+        <div class="pill">Время: <strong id="stTime">—</strong></div>
+        <div class="pill">Лучшее: <strong id="stBest">—</strong></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="msg"><span id="msgDot" class="dot warn"></span><span id="msgText">Заполни данные и нажми «Начать».</span></div>
+
+      <div class="formRow">
+        <input id="inNick" placeholder="Никнейм" />
+        <input id="inClass" placeholder="Класс (например 7А)" />
+        <input id="inSchool" placeholder="Школа (например 12)" />
+      </div>
+
+      <div class="canvasWrap">
+        <canvas id="game" width="960" height="540"></canvas>
+      </div>
+
+      <div class="help">
+        <div>
+          Управление:
+          <span class="kbd">A/D</span> или <span class="kbd">←/→</span> — влево/вправо •
+          <span class="kbd">Enter</span> — начать • <span class="kbd">R</span> — сброс
+        </div>
+        <div class="btns">
+          <button class="primary" id="btnStart">Начать</button>
+          <button id="btnReset">Сброс</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  const CONFIG = {
+    totalLevels: 10,
+    lives: 3,
+    doorsCount: 3,
+    speedX: 360,   
+    speedY: 220,    
+    scoreWin: 10,
+    scoreBonusPerfect: 20,
+    revealMs: 900,
+  };
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const stLevel = document.getElementById("stLevel");
+  const stLives = document.getElementById("stLives");
+  const stScore = document.getElementById("stScore");
+  const stTime  = document.getElementById("stTime");
+  const stBest  = document.getElementById("stBest");
+
+  const msgText = document.getElementById("msgText");
+  const msgDot  = document.getElementById("msgDot");
+
+  const inNick = document.getElementById("inNick");
+  const inClass = document.getElementById("inClass");
+  const inSchool = document.getElementById("inSchool");
+
+  const btnStart = document.getElementById("btnStart");
+  const btnReset = document.getElementById("btnReset");
+
+  const BEST_KEY = "doorquest_runner_best_v1";
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  const now = ()=>performance.now();
+
+  function formatTime(ms){
+    if(ms==null) return "—";
+    const s=Math.floor(ms/1000);
+    const mm=String(Math.floor(s/60)).padStart(2,"0");
+    const ss=String(s%60).padStart(2,"0");
+    return `${mm}:${ss}`;
+  }
+  function setMessage(html, type="warn"){
+    msgText.innerHTML = html;
+    msgDot.className = "dot " + type;
+  }
+  function loadBest(){
+    try{
+      const raw=localStorage.getItem(BEST_KEY);
+      if(!raw) return {score:0,timeMs:null};
+      const v=JSON.parse(raw);
+      return {score:Number(v.score)||0, timeMs: v.timeMs==null?null:Number(v.timeMs)};
+    }catch{ return {score:0,timeMs:null}; }
+  }
+  function saveBest(b){ localStorage.setItem(BEST_KEY, JSON.stringify(b)); }
+
+  const keys = new Set();
+  addEventListener("keydown",(e)=>{
+    keys.add(e.key.toLowerCase());
+    if (e.key === "Enter") {
+      if (!state || state.phase === "idle") startGame();
+    }
+    if (e.key.toLowerCase() === "r") resetToIdle();
+  });
+  addEventListener("keyup",(e)=>keys.delete(e.key.toLowerCase()));
+
+  let QUESTIONS = [];
+  async function loadQuestions(){
+    const r = await fetch("/api/questions", { cache: "no-store" });
+    if(!r.ok) throw new Error("Не удалось загрузить /api/questions");
+    const data = await r.json();
+    QUESTIONS = Array.isArray(data.questions) ? data.questions : [];
+    if (QUESTIONS.length === 0) throw new Error("questions.txt пустой или формат неверный");
+  }
+
+  async function saveResultsToServer(meta, summary, answers){
+    const r = await fetch("/api/results",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ meta, summary, answers })
+    });
+    if(!r.ok){
+      const t = await r.text().catch(()=> "");
+      throw new Error("Не удалось сохранить результаты: " + t);
+    }
+    return r.json();
+  }
+
+  let state = null;
+  let lastT = now();
+  let rafId = null;
+
+  function makeDoors(){
+    const w=canvas.width;
+    const doorW=220, doorH=110, gap=28;
+    const totalW = CONFIG.doorsCount*doorW + (CONFIG.doorsCount-1)*gap;
+    const startX = (w-totalW)/2;
+    const y=70;
+    const doors=[];
+    for(let i=0;i<CONFIG.doorsCount;i++){
+      doors.push({ id:i, x:startX+i*(doorW+gap), y, w:doorW, h:doorH, reveal:"none", text:"" });
+    }
+    return doors;
+  }
+
+  function pickQuestion(){
+    const q = QUESTIONS[Math.floor(Math.random()*QUESTIONS.length)];
+    return q;
+  }
+
+  function startGame(){
+    const nickname = inNick.value.trim();
+    const className = inClass.value.trim();
+    const school = inSchool.value.trim();
+
+    if(!nickname || !className || !school){
+      setMessage("Заполни <b>никнейм</b>, <b>класс</b>, <b>школу</b> — это нужно для сохранения результатов.", "bad");
+      return;
+    }
+
+    state = {
+      phase:"play",
+      level:1,
+      lives:CONFIG.lives,
+      score:0,
+      mistakes:0,
+      startedAt: now(),
+      meta: { nickname, className, school },
+      doors: makeDoors(),
+      player: { x: canvas.width/2, y: canvas.height-80, r: 16 },
+      question: null,
+      correctIndex: 0,
+      revealUntil: null,
+      answersLog: []
+    };
+
+    nextRoundQuestion();
+
+    btnStart.disabled = true;
+    setMessage("Беги! Выбери правильную дверь как можно быстрее.", "warn");
+  }
+
+  function resetToIdle(){
+    state = { phase:"idle" };
+    btnStart.disabled = false;
+    setMessage("Заполни данные и нажми <b>Начать</b> (или Enter).", "warn");
+    updateHUD();
+  }
+
+  function updateHUD(){
+    const best = loadBest();
+    if(!state || state.phase==="idle"){
+      stLevel.textContent="—";
+      stLives.textContent="—";
+      stScore.textContent="—";
+      stTime.textContent="—";
+      stBest.textContent = best.score ? `${best.score} / ${formatTime(best.timeMs)}` : "—";
+      return;
+    }
+    stLevel.textContent = `${state.level}/${CONFIG.totalLevels}`;
+    stLives.textContent = String(state.lives);
+    stScore.textContent = String(state.score);
+    stTime.textContent  = formatTime(now() - state.startedAt);
+    stBest.textContent = best.score ? `${best.score} / ${formatTime(best.timeMs)}` : "—";
+  }
+
+  function nextRoundQuestion(){
+    const q = pickQuestion();
+    state.question = q;
+    state.correctIndex = q.correctIndex;
+
+    for(let i=0;i<state.doors.length;i++){
+      state.doors[i].text = q.options[i] ?? "";
+      state.doors[i].reveal = "none";
+    }
+
+    state.player.x = canvas.width/2;
+    state.player.y = canvas.height - 80;
+
+    setMessage(`<b>Вопрос:</b> ${escapeHtml(q.question)}<br><span style="color:rgba(233,238,252,.70)">Врежься в дверь с правильным ответом</span>`, "warn");
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function rectCircleOverlap(rx,ry,rw,rh,cx,cy,cr){
+    const x=clamp(cx,rx,rx+rw);
+    const y=clamp(cy,ry,ry+rh);
+    const dx=cx-x, dy=cy-y;
+    return dx*dx+dy*dy <= cr*cr;
+  }
+
+  function resolveChoice(chosenIndex, reason){
+    if(!state || state.phase!=="play") return;
+
+    state.phase = "reveal";
+    state.revealUntil = now() + CONFIG.revealMs;
+
+    const correct = (chosenIndex === state.correctIndex);
+
+    // подсветка дверей
+    state.doors.forEach(d=>d.reveal="none");
+    state.doors[state.correctIndex].reveal="correct";
+    if(!correct && chosenIndex>=0 && chosenIndex<state.doors.length){
+      state.doors[chosenIndex].reveal="wrong";
+    }
+
+    const timeMs = now() - state.startedAt;
+
+    state.answersLog.push({
+      level: state.level,
+      questionId: state.question?.id,
+      question: state.question?.question,
+      options: state.question?.options,
+      correctIndex: state.correctIndex,
+      chosenIndex,
+      correct,
+      reason, 
+      atMsFromStart: Math.floor(timeMs),
+    });
+
+    if (correct){
+      state.score += CONFIG.scoreWin;
+      setMessage(`✅ Верно!`, "good");
+    } else {
+      state.mistakes += 1;
+      state.lives -= 1;
+
+      if(state.lives<=0){
+        setMessage(`💀 Неверно. Жизни закончились.`, "bad");
+      } else {
+        setMessage(`❌ Неверно. Жизни: <b>${state.lives}</b>`, "bad");
+      }
+    }
+  }
+
+  async function finishGame(won){
+    if(!state) return;
+
+    state.phase = "end";
+
+    const timeMs = now() - state.startedAt;
+    if (won && state.mistakes === 0) state.score += CONFIG.scoreBonusPerfect;
+
+    // best
+    const best = loadBest();
+    let isNewBest = false;
+    if (state.score > best.score) isNewBest = true;
+    else if (state.score === best.score && (best.timeMs==null || timeMs < best.timeMs)) isNewBest = true;
+    const nextBest = isNewBest ? { score: state.score, timeMs } : best;
+    if (isNewBest) saveBest(nextBest);
+
+    const summary = {
+      won,
+      score: state.score,
+      timeMs: Math.floor(timeMs),
+      mistakes: state.mistakes,
+      levelsDone: state.level,
+      totalLevels: CONFIG.totalLevels
+    };
+
+    try{
+      const resp = await saveResultsToServer(state.meta, summary, state.answersLog);
+      setMessage(
+        (won ? "🎉 Победа!" : "💀 Конец!") +
+        ` Счет: <b>${state.score}</b>, время: <b>${formatTime(timeMs)}</b>.`,
+        won ? "good" : "bad"
+      );
+    }catch(e){
+      setMessage(
+        (won ? "🎉 Победа!" : "💀 Конец!") +
+        ` Счет: <b>${state.score}</b>, время: <b>${formatTime(timeMs)}</b>.<br>`
+      );
+    }
+
+    btnStart.disabled = false;
+    updateHUD();
+  }
+
+  // ===== DRAW =====
+  function roundRect(ctx,x,y,w,h,r,fill,stroke){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.lineTo(x+w-r,y);
+    ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r);
+    ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h);
+    ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r);
+    ctx.quadraticCurveTo(x,y,x+r,y);
+    if(fill) ctx.fill();
+    if(stroke) ctx.stroke();
+  }
+
+  function drawBackground(){
+    ctx.fillStyle="rgba(255,255,255,0.04)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.strokeStyle="rgba(255,255,255,0.12)";
+    ctx.lineWidth=3;
+    ctx.strokeRect(12,12,canvas.width-24,canvas.height-24);
+
+    ctx.strokeStyle="rgba(255,255,255,0.05)";
+    ctx.lineWidth=1;
+    for(let x=0;x<canvas.width;x+=48){
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke();
+    }
+    for(let y=0;y<canvas.height;y+=48){
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke();
+    }
+  }
+
+  function drawDoor(d){
+    ctx.save();
+
+    let fill="rgba(255,255,255,0.08)";
+    let stroke="rgba(255,255,255,0.14)";
+    if(d.reveal==="correct"){ fill="rgba(46,229,157,0.18)"; stroke="rgba(46,229,157,0.65)"; }
+    if(d.reveal==="wrong"){ fill="rgba(255,92,122,0.18)"; stroke="rgba(255,92,122,0.65)"; }
+
+    ctx.fillStyle=fill;
+    ctx.strokeStyle=stroke;
+    ctx.lineWidth=2;
+    roundRect(ctx,d.x,d.y,d.w,d.h,16,true,true);
+
+    ctx.fillStyle="rgba(0,0,0,0.18)";
+    roundRect(ctx,d.x+10,d.y+10,d.w-20,d.h-20,12,true,false);
+
+    // answer text
+    ctx.fillStyle="rgba(233,238,252,0.92)";
+    ctx.font="700 16px system-ui,-apple-system,Segoe UI,Roboto,Arial";
+    wrapText(ctx, d.text || "", d.x+18, d.y+38, d.w-36, 18);
+
+    // door id hint
+    ctx.fillStyle="rgba(233,238,252,0.65)";
+    ctx.font="12px system-ui,-apple-system,Segoe UI,Roboto,Arial";
+    ctx.fillText(`Дверь ${d.id+1}`, d.x+18, d.y+d.h-16);
+
+    ctx.restore();
+  }
+
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = String(text).split(/\s+/);
+    let line="";
+    for(let i=0;i<words.length;i++){
+      const test=line ? line+" "+words[i] : words[i];
+      if(ctx.measureText(test).width > maxWidth && line){
+        ctx.fillText(line, x, y);
+        line = words[i];
+        y += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    if(line) ctx.fillText(line, x, y);
+  }
+
+  function drawPlayer(p){
+    // shadow
+    ctx.fillStyle="rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y+p.r+8, p.r+8, 9, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // body
+    ctx.fillStyle="rgba(233,238,252,0.92)";
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+
+    // face
+    ctx.fillStyle="rgba(11,16,32,0.65)";
+    ctx.beginPath();
+    ctx.arc(p.x+6,p.y-4,3,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // ===== LOOP =====
+  function tick(t){
+    const dt = Math.min(0.05, (t-lastT)/1000);
+    lastT = t;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawBackground();
+
+    const best = loadBest();
+
+    if(!state || state.phase==="idle"){
+      updateHUD();
+      // idle screen hint
+      ctx.fillStyle="rgba(233,238,252,0.85)";
+      ctx.font="800 24px system-ui,-apple-system,Segoe UI,Roboto,Arial";
+      ctx.fillText("Заполни данные и нажми «Начать»", 36, canvas.height-90);
+      ctx.fillStyle="rgba(233,238,252,0.65)";
+      ctx.font="14px system-ui,-apple-system,Segoe UI,Roboto,Arial";
+      const bt = best.score ? `Лучшее: ${best.score} / ${formatTime(best.timeMs)}` : "Лучшее: —";
+      ctx.fillText(bt, 36, canvas.height-60);
+
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+
+    // draw doors
+    state.doors.forEach(drawDoor);
+
+    // update movement during play
+    if(state.phase==="play"){
+      const p = state.player;
+
+      let vx=0;
+      if(keys.has("a") || keys.has("arrowleft")) vx -= 1;
+      if(keys.has("d") || keys.has("arrowright")) vx += 1;
+
+      p.x += vx * CONFIG.speedX * dt;
+      p.y -= CONFIG.speedY * dt; // авто-бег вверх
+
+      p.x = clamp(p.x, 22+p.r, canvas.width-22-p.r);
+      p.y = clamp(p.y, 22+p.r, canvas.height-22-p.r);
+
+      // collision with door => choose answer
+      for(let i=0;i<state.doors.length;i++){
+        const d = state.doors[i];
+        if(rectCircleOverlap(d.x,d.y,d.w,d.h,p.x,p.y,p.r)){
+          resolveChoice(i, "hit-door");
+          break;
+        }
+      }
+
+      // если убежал вверх и не выбрал дверь => timeout
+      if(state.phase==="play" && p.y <= 20 + p.r){
+        resolveChoice(-1, "timeout");
+      }
+    }
+
+    // reveal -> next
+    if(state.phase==="reveal" && state.revealUntil != null && now() >= state.revealUntil){
+      state.revealUntil = null;
+
+      if(state.lives<=0){
+        finishGame(false);
+      } else if (state.level >= CONFIG.totalLevels){
+        finishGame(true);
+      } else {
+        state.level += 1;
+        state.phase = "play";
+        nextRoundQuestion();
+      }
+    }
+
+    // player
+    drawPlayer(state.player);
+
+    // question top overlay
+    ctx.save();
+    ctx.fillStyle="rgba(15,20,40,0.65)";
+    ctx.strokeStyle="rgba(255,255,255,0.12)";
+    roundRect(ctx, 18, 18, canvas.width-36, 46, 14, true, true);
+    ctx.fillStyle="rgba(233,238,252,0.92)";
+    ctx.font="700 14px system-ui,-apple-system,Segoe UI,Roboto,Arial";
+    const qtxt = state.question ? `Вопрос: ${state.question.question}` : "Загрузка...";
+    ctx.fillText(qtxt, 32, 46);
+    ctx.restore();
+
+    updateHUD();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // ===== INIT =====
+  async function init(){
+    resetToIdle();
+    try{
+      await loadQuestions();
+      setMessage("Вопросы загружены. Нажми <b>Начать</b>.", "good");
+    }catch(e){
+      setMessage(`Ошибка загрузки вопросов: <b>${escapeHtml(e.message)}</b><br>Проверь <span class="kbd">questions.txt</span> и сервер.`, "bad");
+    }
+
+    btnStart.addEventListener("click", startGame);
+    btnReset.addEventListener("click", resetToIdle);
+
+    lastT = now();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+services:
+  doorquest:
+    build: .
+    container_name: doorquest
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+    volumes:
+      # вопросы можно менять без пересборки
+      - ./questions.txt:/app/questions.txt:ro
+      # результаты сохраняются на хосте
+      - ./results:/app/results
+    restart: unless-stopped
